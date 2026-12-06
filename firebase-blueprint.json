@@ -2,82 +2,30 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated user preferences, workspace favorites, recent history pointers, and SEO checklist sync state.",
+      "description": "Private authenticated auditor profile and workspace preferences.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "description": "Firebase Auth UID matching the document ID." },
-        "email": { "type": "string", "description": "User email address from Google Sign-In." },
-        "displayName": { "type": "string", "description": "User display name." },
-        "photoUrl": { "type": "string", "description": "Optional profile photo URL." },
-        "preferredCurrency": { "type": "string", "description": "Active ISO 4217 currency code (e.g., USD, EUR, PKR)." },
-        "numberFormat": { "type": "string", "description": "Display locale preference (e.g., auto, en-US, de-DE)." },
-        "theme": { "type": "string", "description": "Appearance preference (light, dark, system)." },
-        "favoriteTools": { "type": "array", "items": { "type": "string" }, "description": "Pinned calculator routes or IDs." },
-        "recentTools": { "type": "array", "items": { "type": "string" }, "description": "Recently opened calculator slugs or IDs." },
-        "checklistTasks": { "type": "array", "items": { "type": "string" }, "description": "Completed SEO launch checklist task IDs." },
-        "customDomain": { "type": "string", "description": "Custom export site base URL." },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "preferredCurrency": { "type": "string", "minLength": 3, "maxLength": 12 },
+        "numberFormat": { "type": "string", "maxLength": 24 },
+        "theme": { "type": "string", "enum": ["light", "dark", "system"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["uid", "preferredCurrency", "createdAt", "updatedAt"]
     },
-    "SavedReport": {
-      "title": "SavedReport",
-      "description": "User-saved financial calculation snapshot with inputs, currency, primary metric, and optional notes.",
-      "type": "object",
-      "properties": {
-        "ownerUid": { "type": "string" },
-        "title": { "type": "string" },
-        "calculatorType": { "type": "string" },
-        "calculatorSlug": { "type": "string" },
-        "currency": { "type": "string" },
-        "locale": { "type": "string" },
-        "primaryLabel": { "type": "string" },
-        "primaryValue": { "type": "string" },
-        "inputsSummary": { "type": "string" },
-        "notes": { "type": "string" },
-        "fxAttribution": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["ownerUid", "title", "calculatorType", "currency", "primaryValue", "createdAt", "updatedAt"]
-    },
-    "MembershipStatus": {
-      "title": "MembershipStatus",
-      "description": "Server-managed membership tier document (read-only on client).",
-      "type": "object",
-      "properties": {
-        "tier": { "type": "string", "enum": ["free", "pro"] },
-        "status": { "type": "string", "enum": ["inactive", "active", "past_due", "canceled"] },
-        "provider": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["tier", "status"]
-    },
-    "SupportRequest": {
-      "title": "SupportRequest",
-      "description": "Authenticated user support inquiry stored in the user's private collection.",
-      "type": "object",
-      "properties": {
-        "ownerUid": { "type": "string" },
-        "name": { "type": "string" },
-        "email": { "type": "string" },
-        "topic": { "type": "string" },
-        "message": { "type": "string" },
-        "status": { "type": "string", "enum": ["submitted"] },
-        "createdAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["ownerUid", "name", "email", "topic", "message", "status", "createdAt"]
-    },
     "UserNotification": {
       "title": "UserNotification",
-      "description": "In-app notifications for deadlines, pending reviews, and collaboration invites.",
+      "description": "Owner-scoped in-app notifications for audit deadlines, review points, and invitations.",
       "type": "object",
       "properties": {
-        "ownerUid": { "type": "string" },
-        "engagementId": { "type": "string" },
-        "title": { "type": "string" },
-        "body": { "type": "string" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "engagementId": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
         "severity": { "type": "string", "enum": ["info", "warning", "high"] },
         "read": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -90,180 +38,188 @@
       "description": "Isolated client legal entity profile governed by memberRoles and memberUids.",
       "type": "object",
       "properties": {
-        "ownerUid": { "type": "string" },
-        "legalName": { "type": "string" },
-        "reportingCurrency": { "type": "string" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "legalName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "registrationNumber": { "type": "string", "maxLength": 80 },
+        "taxId": { "type": "string", "maxLength": 80 },
+        "industry": { "type": "string", "maxLength": 120 },
+        "country": { "type": "string", "maxLength": 120 },
+        "reportingCurrency": { "type": "string", "minLength": 3, "maxLength": 12 },
+        "accountingFramework": { "type": "string", "maxLength": 120 },
+        "auditStandards": { "type": "string", "maxLength": 120 },
+        "financialYearEnd": { "type": "string", "maxLength": 40 },
+        "engagementPartner": { "type": "string", "maxLength": 120 },
+        "auditManager": { "type": "string", "maxLength": 120 },
         "memberRoles": { "type": "object" },
-        "memberUids": { "type": "array", "items": { "type": "string" } },
+        "memberUids": { "type": "array" },
         "isArchived": { "type": "boolean" },
-        "isSyntheticTestData": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerUid", "legalName", "reportingCurrency", "memberRoles", "createdAt", "updatedAt"]
+      "required": ["ownerUid", "legalName", "reportingCurrency", "memberRoles", "memberUids", "createdAt", "updatedAt"]
     },
     "AuditEngagement": {
       "title": "AuditEngagement",
-      "description": "Zero-trust audit engagement container holding period, workflow status, independent review enforcement, and RBAC.",
+      "description": "Zero-trust audit engagement container holding period, currency, workflow status, independent review enforcement, and RBAC.",
       "type": "object",
       "properties": {
-        "ownerUid": { "type": "string" },
-        "clientId": { "type": "string" },
-        "engagementNumber": { "type": "string" },
-        "title": { "type": "string" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "engagementNumber": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
         "engagementType": { "type": "string", "enum": ["statutory", "internal", "special_purpose", "review", "agreed_upon_procedures", "compliance"] },
-        "auditPeriod": { "type": "string" },
+        "auditPeriod": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "currency": { "type": "string", "minLength": 3, "maxLength": 12 },
+        "accountingFramework": { "type": "string", "maxLength": 120 },
+        "auditingStandards": { "type": "string", "maxLength": 120 },
         "status": { "type": "string", "enum": ["Planning", "Fieldwork", "Review", "Completed", "Archived"] },
-        "workflowStatus": { "type": "string" },
         "memberRoles": { "type": "object" },
-        "memberUids": { "type": "array", "items": { "type": "string" } },
+        "memberUids": { "type": "array" },
         "requireIndependentReview": { "type": "boolean" },
         "completionBlocked": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerUid", "clientId", "engagementNumber", "title", "engagementType", "auditPeriod", "status", "memberRoles", "requireIndependentReview", "createdAt", "updatedAt"]
+      "required": ["ownerUid", "clientId", "engagementNumber", "title", "engagementType", "auditPeriod", "status", "memberRoles", "memberUids", "requireIndependentReview", "createdAt", "updatedAt"]
     },
     "Workpaper": {
       "title": "Workpaper",
-      "description": "Authoritative lead schedule & working paper record with opening/adjustments/reclassifications/closing balances, comments, and independent sign-off.",
+      "description": "Authoritative lead schedule & working paper record with independent review sign-off enforcement.",
       "type": "object",
       "properties": {
-        "code": { "type": "string" },
-        "title": { "type": "string" },
-        "fsArea": { "type": "string" },
-        "reviewStatus": { "type": "string", "enum": ["Not started", "In progress", "Draft", "Prepared", "Pending Review", "Submitted for review", "Review points raised", "Revisions required", "Re-submitted", "Reviewed", "Approved", "Final", "Locked"] },
-        "preparedByUid": { "type": "string" },
-        "reviewedByUid": { "type": "string" },
-        "approvedByUid": { "type": "string" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "auditArea": { "type": "string", "maxLength": 120 },
+        "reviewStatus": { "type": "string", "enum": ["Not started", "In progress", "Prepared", "Submitted for review", "Review points raised", "Revisions required", "Re-submitted", "Reviewed", "Approved", "Locked"] },
+        "preparedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "approvedByUid": { "type": "string", "maxLength": 128 },
+        "openingBalance": { "type": "number" },
+        "movements": { "type": "number" },
+        "adjustments": { "type": "number" },
+        "reclassifications": { "type": "number" },
+        "closingBalance": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["updatedAt"]
+      "required": ["code", "title", "reviewStatus", "updatedAt"]
     },
     "EvidenceMetadata": {
       "title": "EvidenceMetadata",
-      "description": "Audit evidence file metadata with SHA-256 hash, byte size, MIME type, versioning, extraction status, and access audit log.",
+      "description": "Audit evidence file metadata with SHA-256 integrity hash, processing stage, and auditor verification status.",
       "type": "object",
       "properties": {
-        "engagementId": { "type": "string" },
-        "workpaperCode": { "type": "string" },
-        "module": { "type": "string" },
-        "category": { "type": "string" },
-        "auditPeriod": { "type": "string" },
-        "uploadedByUid": { "type": "string" },
-        "fileName": { "type": "string" },
-        "storagePath": { "type": "string" },
+        "engagementId": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "workpaperCode": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "uploadedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "storagePath": { "type": "string", "minLength": 5, "maxLength": 500 },
         "sizeBytes": { "type": "integer" },
-        "mimeType": { "type": "string" },
-        "sha256": { "type": "string" },
-        "version": { "type": "integer" },
-        "isLatest": { "type": "boolean" },
-        "parentDocumentId": { "type": "string" },
+        "mimeType": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "sha256": { "type": "string", "minLength": 64, "maxLength": 64 },
         "processingStatus": { "type": "string", "enum": ["Uploaded", "Queued", "Processing", "Extraction completed", "Validation required", "Awaiting auditor review", "Approved", "Processing failed", "Rejected"] },
-        "extractionQuality": { "type": "string" },
-        "extractedSummary": { "type": "string" },
+        "version": { "type": "integer" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["engagementId", "workpaperCode", "uploadedByUid", "fileName", "storagePath", "sizeBytes", "mimeType", "sha256", "createdAt", "updatedAt"]
+      "required": ["engagementId", "workpaperCode", "uploadedByUid", "fileName", "storagePath", "sizeBytes", "mimeType", "sha256", "processingStatus", "createdAt", "updatedAt"]
     },
     "AuditModuleState": {
       "title": "AuditModuleState",
-      "description": "Engagement module persistence (planning, materiality, risks, coso, subledgers, analyticalReview, completionChecklist — excludes leadSchedules and reports).",
+      "description": "Synchronized module state document for engagement-scoped financial and audit modules.",
       "type": "object",
       "properties": {
-        "moduleName": { "type": "string" },
-        "updatedByUid": { "type": "string" },
+        "moduleName": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
         "payload": { "type": "object" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["updatedAt"]
+      "required": ["moduleName", "updatedByUid", "updatedAt"]
     },
     "AuditFinding": {
       "title": "AuditFinding",
-      "description": "Audit exception, CCCE finding, and proposed adjustment linkage.",
+      "description": "Audit exception, finding, and proposed adjustment tracking record.",
       "type": "object",
       "properties": {
-        "findingCode": { "type": "string" },
-        "title": { "type": "string" },
-        "auditArea": { "type": "string" },
-        "condition": { "type": "string" },
-        "criteria": { "type": "string" },
-        "cause": { "type": "string" },
-        "effect": { "type": "string" },
-        "recommendation": { "type": "string" },
+        "findingCode": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "auditArea": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "condition": { "type": "string", "maxLength": 2000 },
+        "criteria": { "type": "string", "maxLength": 2000 },
+        "cause": { "type": "string", "maxLength": 2000 },
+        "effect": { "type": "string", "maxLength": 2000 },
         "riskClassification": { "type": "string", "enum": ["Low", "Medium", "High", "Significant"] },
         "resolutionStatus": { "type": "string", "enum": ["Open", "In Progress", "Management Responded", "Resolved", "Closed"] },
-        "financialImpact": { "type": "number" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["updatedAt"]
-    },
-    "Invitation": {
-      "title": "Invitation",
-      "description": "Engagement collaborator invitation with role, expiration, and Pending/Accepted/Declined/Revoked lifecycle.",
-      "type": "object",
-      "properties": {
-        "invitedByUid": { "type": "string" },
-        "invitedEmail": { "type": "string" },
-        "collaboratorUid": { "type": "string" },
-        "role": { "type": "string", "enum": ["partner", "manager", "senior", "associate", "reviewer", "client_readonly"] },
-        "status": { "type": "string", "enum": ["Pending", "Accepted", "Declined", "Revoked"] },
-        "expiresAt": { "type": "string" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
-      },
-      "required": ["invitedByUid", "role", "status", "createdAt", "updatedAt"]
+      "required": ["findingCode", "auditArea", "riskClassification", "resolutionStatus", "updatedAt"]
     },
     "AuditLog": {
       "title": "AuditLog",
       "description": "Append-only immutable audit trail event.",
       "type": "object",
       "properties": {
-        "actorUid": { "type": "string" },
-        "action": { "type": "string" },
-        "module": { "type": "string" },
-        "summary": { "type": "string" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "module": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 1000 },
         "timestamp": { "type": "string", "format": "date-time" }
       },
       "required": ["actorUid", "action", "module", "summary", "timestamp"]
     },
     "SiteConfig": {
       "title": "SiteConfig",
-      "description": "Public site configuration writable exclusively by verified owner muhusman074@gmail.com.",
+      "description": "Public site configuration writable exclusively by verified CalcuRank owner.",
       "type": "object",
       "properties": {
-        "ownerName": { "type": "string" },
-        "ownerEmail": { "type": "string" },
-        "seoDefaultTitleSuffix": { "type": "string" },
-        "seoDefaultDescription": { "type": "string" },
-        "googleSiteVerification": { "type": "string" },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "ownerEmail": { "type": "string", "maxLength": 160 },
         "announcementEnabled": { "type": "boolean" },
-        "announcementText": { "type": "string" },
-        "featuredToolSlug": { "type": "string" },
-        "auditSuiteNotice": { "type": "string" },
-        "auditSuiteMaintenance": { "type": "boolean" },
-        "updatedByEmail": { "type": "string" },
+        "announcementText": { "type": "string", "maxLength": 400 },
+        "auditSuiteNotice": { "type": "string", "maxLength": 400 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["updatedAt"]
+      "required": ["ownerName", "ownerEmail", "updatedAt"]
     }
   },
-  "auth": {
-    "providers": ["google.com"]
-  },
   "firestore": {
-    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profile and synced calculator preferences." },
-    "/users/{userId}/reports/{reportId}": { "schema": { "$ref": "#/entities/SavedReport" }, "description": "User-owned saved calculation reports." },
-    "/users/{userId}/membership/{docId}": { "schema": { "$ref": "#/entities/MembershipStatus" }, "description": "Server-provisioned membership status." },
-    "/users/{userId}/supportRequests/{requestId}": { "schema": { "$ref": "#/entities/SupportRequest" }, "description": "User-submitted support requests." },
-    "/users/{userId}/notifications/{notifId}": { "schema": { "$ref": "#/entities/UserNotification" }, "description": "User notifications." },
-    "/auditClients/{clientId}": { "schema": { "$ref": "#/entities/AuditClient" }, "description": "Audit client entities." },
-    "/auditEngagements/{engagementId}": { "schema": { "$ref": "#/entities/AuditEngagement" }, "description": "Audit engagements." },
-    "/auditEngagements/{engagementId}/workpapers/{wpId}": { "schema": { "$ref": "#/entities/Workpaper" }, "description": "Lead schedule workpapers and sign-offs." },
-    "/auditEngagements/{engagementId}/evidence/{evidenceId}": { "schema": { "$ref": "#/entities/EvidenceMetadata" }, "description": "Uploaded evidence SHA-256 metadata & download audit trail." },
-    "/auditEngagements/{engagementId}/invitations/{inviteId}": { "schema": { "$ref": "#/entities/Invitation" }, "description": "Engagement collaborator invitations." },
-    "/auditEngagements/{engagementId}/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only immutable audit trail." },
-    "/siteConfig/{docId}": { "schema": { "$ref": "#/entities/SiteConfig" }, "description": "Owner-controlled public site config." }
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private auditor user profile."
+    },
+    "/users/{userId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/UserNotification" },
+      "description": "Private user notifications."
+    },
+    "/auditClients/{clientId}": {
+      "schema": { "$ref": "#/entities/AuditClient" },
+      "description": "Client legal entities."
+    },
+    "/auditEngagements/{engagementId}": {
+      "schema": { "$ref": "#/entities/AuditEngagement" },
+      "description": "Audit engagements."
+    },
+    "/auditEngagements/{engagementId}/workpapers/{wpId}": {
+      "schema": { "$ref": "#/entities/Workpaper" },
+      "description": "Working papers and lead schedules."
+    },
+    "/auditEngagements/{engagementId}/evidence/{evidenceId}": {
+      "schema": { "$ref": "#/entities/EvidenceMetadata" },
+      "description": "Uploaded audit evidence metadata."
+    },
+    "/auditEngagements/{engagementId}/modules/{moduleId}": {
+      "schema": { "$ref": "#/entities/AuditModuleState" },
+      "description": "Engagement module states (excluding workpapers & final reports)."
+    },
+    "/auditEngagements/{engagementId}/findings/{findingId}": {
+      "schema": { "$ref": "#/entities/AuditFinding" },
+      "description": "Audit findings and adjustments."
+    },
+    "/auditEngagements/{engagementId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only audit trail."
+    },
+    "/siteConfig/{docId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Owner-controlled public site config."
+    }
   }
 }
