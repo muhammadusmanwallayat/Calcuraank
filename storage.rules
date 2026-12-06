@@ -1,0 +1,47 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isVerifiedSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function validAttachmentFile() {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size < 10 * 1024 * 1024
+        && (
+          request.resource.contentType.matches('^text/(csv|plain|tab-separated-values)$') ||
+          request.resource.contentType.matches('^application/pdf$') ||
+          request.resource.contentType.matches('^image/(png|jpeg|webp)$') ||
+          request.resource.contentType.matches('^application/vnd\\.openxmlformats-officedocument\\.spreadsheetml\\.sheet$') ||
+          request.resource.contentType.matches('^application/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document$') ||
+          request.resource.contentType.matches('^application/vnd\\.ms-excel$')
+        );
+    }
+
+    // Engagement-scoped confidential audit evidence attachment path.
+    // Firebase Storage rules cannot cross-query named Firestore databases directly,
+    // so verified uploader UID ownership + strict size (< 10 MB = 10,485,760 bytes) + MIME allowlist
+    // are enforced here while Firestore evidence/{evidenceId} governs engagement RBAC & SHA-256 metadata.
+    match /engagements/{engagementId}/attachments/{uploaderUid}/{fileName} {
+      allow read: if isVerifiedSignedIn() && request.auth.uid == uploaderUid;
+      allow create, update: if isVerifiedSignedIn()
+        && request.auth.uid == uploaderUid
+        && validAttachmentFile();
+      allow delete: if isVerifiedSignedIn() && request.auth.uid == uploaderUid;
+    }
+
+    // Legacy user-scoped attachment path preserved for backward compatibility
+    match /users/{userId}/auditAttachments/{engagementId}/{fileName} {
+      allow read: if isVerifiedSignedIn() && request.auth.uid == userId;
+      allow create, update: if isVerifiedSignedIn()
+        && request.auth.uid == userId
+        && validAttachmentFile();
+      allow delete: if isVerifiedSignedIn() && request.auth.uid == userId;
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

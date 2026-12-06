@@ -1,0 +1,24 @@
+{
+  "name": "calcurank-platform",
+  "version": "2.0.0",
+  "private": true,
+  "description": "CalcuRank 24-Calculator Suite, Chartered Accountant Audit Suite, Firestore Rules & SEO Tools",
+  "scripts": {
+    "build": "npm --prefix audit-suite run lint && npm --prefix audit-suite run build && node tools/build_dist.mjs",
+    "test": "node --test website/tests/*.test.js",
+    "test:math": "node --test website/tests/math.test.js",
+    "test:audit": "node --test website/tests/audit-regression.test.js website/tests/audit.test.js",
+    "test:audit:ts": "npm --prefix audit-suite test",
+    "typecheck:audit": "npm --prefix audit-suite run lint",
+    "build:audit": "npm --prefix audit-suite run build",
+    "test:rules": "FIRESTORE_EMULATOR_HOST=127.0.0.1:8085 node --test firestore.test.js",
+    "audit:seo": "python3 tools/audit.py",
+    "build:sitemap": "python3 tools/build_sitemap.py"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

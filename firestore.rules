@@ -1,0 +1,700 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function optStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function optList(data, field, maxItems) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxItems);
+    }
+
+    function optBool(data, field) {
+      return !(field in data) || (data[field] is bool);
+    }
+
+    function optNum(data, field) {
+      return !(field in data) || (data[field] is number);
+    }
+
+    function recentServerTime(ts) {
+      return ts is timestamp && ts <= request.time && ts >= request.time - duration.value(120, 's');
+    }
+
+    // --- Existing Personal CalcuRank User Rules ---
+    function validUserFields(data, userId) {
+      return data.keys().hasOnly([
+        'uid',
+        'email',
+        'displayName',
+        'photoUrl',
+        'preferredCurrency',
+        'numberFormat',
+        'theme',
+        'favoriteTools',
+        'recentTools',
+        'checklistTasks',
+        'customDomain',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid == userId
+      && data.preferredCurrency is string
+      && data.preferredCurrency.size() >= 3
+      && data.preferredCurrency.size() <= 12
+      && optStr(data, 'email', 160)
+      && optStr(data, 'displayName', 120)
+      && optStr(data, 'photoUrl', 500)
+      && optStr(data, 'numberFormat', 24)
+      && (!('theme' in data) || data.theme in ['light', 'dark', 'system'])
+      && optStr(data, 'customDomain', 160)
+      && optList(data, 'favoriteTools', 50)
+      && optList(data, 'recentTools', 50)
+      && optList(data, 'checklistTasks', 50)
+      && recentServerTime(data.updatedAt);
+    }
+
+    function validReportFields(data, userId) {
+      return data.keys().hasOnly([
+        'ownerUid',
+        'title',
+        'calculatorType',
+        'calculatorSlug',
+        'currency',
+        'locale',
+        'primaryLabel',
+        'primaryValue',
+        'inputsSummary',
+        'notes',
+        'fxAttribution',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerUid == userId
+      && data.title is string
+      && data.title.size() >= 1
+      && data.title.size() <= 120
+      && data.calculatorType is string
+      && data.calculatorType.size() >= 1
+      && data.calculatorType.size() <= 48
+      && data.currency is string
+      && data.currency.size() >= 3
+      && data.currency.size() <= 12
+      && data.primaryValue is string
+      && data.primaryValue.size() >= 1
+      && data.primaryValue.size() <= 120
+      && optStr(data, 'calculatorSlug', 140)
+      && optStr(data, 'locale', 24)
+      && optStr(data, 'primaryLabel', 120)
+      && optStr(data, 'inputsSummary', 2000)
+      && optStr(data, 'notes', 2000)
+      && optStr(data, 'fxAttribution', 300)
+      && recentServerTime(data.updatedAt);
+    }
+
+    function validSupportCreate(data, userId) {
+      return data.keys().hasOnly([
+        'ownerUid',
+        'name',
+        'email',
+        'topic',
+        'message',
+        'status',
+        'createdAt'
+      ])
+      && data.ownerUid == userId
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+      && data.message is string && data.message.size() >= 5 && data.message.size() <= 3000
+      && data.status == 'submitted'
+      && recentServerTime(data.createdAt);
+    }
+
+    function validNotificationFields(data, userId) {
+      return data.keys().hasOnly([
+        'ownerUid',
+        'engagementId',
+        'title',
+        'body',
+        'severity',
+        'read',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.ownerUid == userId
+      && optStr(data, 'engagementId', 120)
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+      && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+      && (!('severity' in data) || data.severity in ['info', 'warning', 'high'])
+      && optBool(data, 'read')
+      && recentServerTime(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow read: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && validUserFields(request.resource.data, userId)
+        && recentServerTime(request.resource.data.createdAt);
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && validUserFields(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /reports/{reportId} {
+        allow read: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(reportId)
+          && isOwner(userId)
+          && validReportFields(request.resource.data, userId)
+          && recentServerTime(request.resource.data.createdAt);
+        allow update: if isValidId(userId) && isValidId(reportId)
+          && isOwner(userId)
+          && validReportFields(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isValidId(userId) && isValidId(reportId) && isOwner(userId);
+      }
+
+      match /membership/{docId} {
+        allow read: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow create, update, delete: if false;
+      }
+
+      match /supportRequests/{requestId} {
+        allow read: if isValidId(userId) && isValidId(requestId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(requestId)
+          && isOwner(userId)
+          && validSupportCreate(request.resource.data, userId);
+        allow update, delete: if false;
+      }
+
+      match /notifications/{notifId} {
+        allow read: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+        allow create: if isValidId(userId) && isValidId(notifId)
+          && isOwner(userId)
+          && validNotificationFields(request.resource.data, userId)
+          && recentServerTime(request.resource.data.createdAt);
+        allow update: if isValidId(userId) && isValidId(notifId)
+          && isOwner(userId)
+          && validNotificationFields(request.resource.data, userId)
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isValidId(userId) && isValidId(notifId) && isOwner(userId);
+      }
+    }
+
+    // --- CalcuRank Professional Audit Suite (Zero-Trust Engagement & Client RBAC) ---
+    function engDoc(engId) {
+      return get(/databases/$(database)/documents/auditEngagements/$(engId));
+    }
+
+    function engExists(engId) {
+      return exists(/databases/$(database)/documents/auditEngagements/$(engId));
+    }
+
+    function engRole(engId) {
+      return engExists(engId) && request.auth.uid in engDoc(engId).data.memberRoles
+        ? engDoc(engId).data.memberRoles[request.auth.uid]
+        : '';
+    }
+
+    function isEngMember(engId) {
+      return isSignedIn() && engExists(engId) && (
+        request.auth.uid in engDoc(engId).data.memberRoles ||
+        engDoc(engId).data.ownerUid == request.auth.uid ||
+        ('memberUids' in engDoc(engId).data && request.auth.uid in engDoc(engId).data.memberUids)
+      );
+    }
+
+    function canEditEngData(engId) {
+      return isVerifiedUser() && isEngMember(engId) && engRole(engId) in ['partner', 'manager', 'senior', 'associate', 'reviewer'];
+    }
+
+    function canReviewEng(engId) {
+      return isVerifiedUser() && isEngMember(engId) && engRole(engId) in ['partner', 'manager', 'reviewer'];
+    }
+
+    function isEngPartner(engId) {
+      return isVerifiedUser() && isEngMember(engId) && (
+        engRole(engId) == 'partner' ||
+        engDoc(engId).data.ownerUid == request.auth.uid
+      );
+    }
+
+    function validMemberUids(data) {
+      return !('memberUids' in data) || (
+        data.memberUids is list
+        && data.memberUids.size() >= 1
+        && data.memberUids.size() <= 50
+        && data.memberUids.hasAll([data.ownerUid])
+      );
+    }
+
+    function validClientFields(data) {
+      return data.keys().hasAll(['ownerUid', 'legalName', 'reportingCurrency', 'memberRoles', 'createdAt', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.legalName is string && data.legalName.size() >= 2 && data.legalName.size() <= 160
+        && data.reportingCurrency is string && data.reportingCurrency.size() >= 3 && data.reportingCurrency.size() <= 12
+        && data.memberRoles is map
+        && validMemberUids(data)
+        && optStr(data, 'registrationNumber', 80)
+        && optStr(data, 'taxId', 80)
+        && optStr(data, 'industry', 120)
+        && optStr(data, 'country', 120)
+        && optStr(data, 'registeredAddress', 400)
+        && optStr(data, 'financialYearEnd', 40)
+        && optStr(data, 'accountingFramework', 120)
+        && optStr(data, 'reportingStandards', 120)
+        && optStr(data, 'auditStandards', 120)
+        && optStr(data, 'engagementPartner', 120)
+        && optStr(data, 'auditManager', 120)
+        && optStr(data, 'previousAuditInfo', 1000)
+        && optBool(data, 'isArchived')
+        && optBool(data, 'isSyntheticTestData')
+        && recentServerTime(data.updatedAt);
+    }
+
+    function validEngagementFields(data) {
+      return data.keys().hasAll([
+        'ownerUid', 'clientId', 'engagementNumber', 'title', 'engagementType',
+        'auditPeriod', 'status', 'memberRoles', 'requireIndependentReview',
+        'createdAt', 'updatedAt'
+      ])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.clientId is string && data.clientId.size() >= 1 && data.clientId.size() <= 120
+        && data.engagementNumber is string && data.engagementNumber.size() >= 1 && data.engagementNumber.size() <= 60
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 160
+        && data.engagementType in ['statutory', 'internal', 'special_purpose', 'review', 'agreed_upon_procedures', 'compliance']
+        && data.auditPeriod is string && data.auditPeriod.size() >= 2 && data.auditPeriod.size() <= 60
+        && optStr(data, 'currency', 12)
+        && optStr(data, 'accountingFramework', 120)
+        && optStr(data, 'auditingStandards', 120)
+        && data.status in ['Planning', 'Fieldwork', 'Review', 'Completed', 'Archived']
+        && optStr(data, 'workflowStatus', 40)
+        && data.memberRoles is map
+        && validMemberUids(data)
+        && data.requireIndependentReview is bool
+        && optBool(data, 'isSyntheticTestData')
+        && optBool(data, 'completionBlocked')
+        && optStr(data, 'planningDate', 40)
+        && optStr(data, 'fieldworkDate', 40)
+        && optStr(data, 'completionDate', 40)
+        && optStr(data, 'reviewStatus', 40)
+        && optStr(data, 'notes', 2000)
+        && recentServerTime(data.updatedAt);
+    }
+
+    function validAuditLogCreate(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'module', 'summary', 'timestamp'])
+        && data.actorUid == request.auth.uid
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.module is string && data.module.size() >= 2 && data.module.size() <= 80
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 1000
+        && optStr(data, 'actorEmail', 160)
+        && optStr(data, 'actorRole', 40)
+        && optStr(data, 'entityId', 120)
+        && recentServerTime(data.timestamp);
+    }
+
+    function validReviewSignoff(data, engId) {
+      let independent = engExists(engId) && engDoc(engId).data.requireIndependentReview == true;
+      let statusVal = ('reviewStatus' in data) ? data.reviewStatus : 'Draft';
+      let prepUid = ('preparedByUid' in data) ? data.preparedByUid : '';
+      let revUid = ('reviewedByUid' in data) ? data.reviewedByUid : '';
+      let appUid = ('approvedByUid' in data) ? data.approvedByUid : '';
+      return (
+        !(statusVal in ['Reviewed', 'Approved', 'Final', 'Locked']) ||
+        (
+          canReviewEng(engId)
+          && (!independent || (revUid != '' && revUid != prepUid && (appUid == '' || appUid != prepUid)))
+        )
+      );
+    }
+
+    function validWorkpaperPayload(data) {
+      return optStr(data, 'code', 24)
+        && optStr(data, 'customPrefix', 24)
+        && optStr(data, 'title', 160)
+        && optStr(data, 'fsArea', 120)
+        && optStr(data, 'auditArea', 120)
+        && optStr(data, 'objective', 500)
+        && optStr(data, 'crossRef', 80)
+        && optStr(data, 'conclusion', 2000)
+        && optStr(data, 'notes', 3000)
+        && optNum(data, 'openingBalance')
+        && optNum(data, 'movements')
+        && optNum(data, 'adjustments')
+        && optNum(data, 'reclassifications')
+        && optNum(data, 'closingBalance')
+        && optStr(data, 'reviewStatus', 32)
+        && (!('reviewStatus' in data) || data.reviewStatus in [
+          'Not started', 'In progress', 'Draft', 'Prepared', 'Pending Review',
+          'Submitted for review', 'Review points raised', 'Revisions required',
+          'Re-submitted', 'Reviewed', 'Approved', 'Final', 'Locked'
+        ])
+        && optStr(data, 'preparedByUid', 128)
+        && optStr(data, 'preparedByName', 160)
+        && optStr(data, 'reviewedByUid', 128)
+        && optStr(data, 'reviewedByName', 160)
+        && optStr(data, 'approvedByUid', 128)
+        && optList(data, 'attachments', 50)
+        && optList(data, 'comments', 100)
+        && optList(data, 'approvalHistory', 100);
+    }
+
+    function validFindingPayload(data) {
+      return optStr(data, 'findingCode', 40)
+        && optStr(data, 'title', 160)
+        && optStr(data, 'auditArea', 120)
+        && optStr(data, 'type', 40)
+        && optStr(data, 'condition', 2000)
+        && optStr(data, 'criteria', 2000)
+        && optStr(data, 'cause', 2000)
+        && optStr(data, 'effect', 2000)
+        && optStr(data, 'recommendation', 2000)
+        && optStr(data, 'managementResponse', 2000)
+        && optStr(data, 'linkedAdjEntryId', 120)
+        && optStr(data, 'workpaperCode', 24)
+        && (!('riskClassification' in data) || data.riskClassification in ['Low', 'Medium', 'High', 'Significant'])
+        && (!('resolutionStatus' in data) || data.resolutionStatus in ['Open', 'In Progress', 'Management Responded', 'Resolved', 'Closed'])
+        && optBool(data, 'adjustedByClient')
+        && optNum(data, 'financialImpact')
+        && optNum(data, 'amount');
+    }
+
+    function validEvidenceMeta(data) {
+      return optStr(data, 'module', 64)
+        && optStr(data, 'category', 80)
+        && optStr(data, 'auditPeriod', 60)
+        && optStr(data, 'parentDocumentId', 120)
+        && optStr(data, 'processingStatus', 40)
+        && (!('processingStatus' in data) || data.processingStatus in [
+          'Uploaded', 'Queued', 'Processing', 'Extraction completed',
+          'Validation required', 'Awaiting auditor review', 'Approved',
+          'Processing failed', 'Rejected'
+        ])
+        && optStr(data, 'extractionQuality', 40)
+        && optStr(data, 'extractedSummary', 4000)
+        && optBool(data, 'isLatest')
+        && (!('version' in data) || (data.version is int && data.version >= 1))
+        && optStr(data, 'uploadedByEmail', 160)
+        && optList(data, 'accessHistory', 100);
+    }
+
+    function validEvidenceCreate(data) {
+      return data.keys().hasAll([
+        'engagementId', 'workpaperCode', 'uploadedByUid', 'fileName',
+        'storagePath', 'sizeBytes', 'mimeType', 'sha256', 'createdAt', 'updatedAt'
+      ])
+        && data.uploadedByUid == request.auth.uid
+        && data.engagementId is string && data.engagementId.size() >= 1 && data.engagementId.size() <= 120
+        && data.workpaperCode is string && data.workpaperCode.size() >= 1 && data.workpaperCode.size() <= 24
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 200
+        && data.storagePath is string && data.storagePath.size() >= 5 && data.storagePath.size() <= 500
+        && data.sizeBytes is int && data.sizeBytes > 0 && data.sizeBytes < 10485760
+        && data.mimeType is string && data.mimeType.size() >= 3 && data.mimeType.size() <= 160
+        && data.sha256 is string && data.sha256.size() == 64
+        && validEvidenceMeta(data)
+        && recentServerTime(data.createdAt)
+        && recentServerTime(data.updatedAt);
+    }
+
+    function isInvitedUser(data) {
+      return isSignedIn() && (
+        (('collaboratorUid' in data) && data.collaboratorUid != '' && data.collaboratorUid == request.auth.uid) ||
+        (request.auth.token.email_verified == true && ('invitedEmail' in data) && data.invitedEmail == request.auth.token.email)
+      );
+    }
+
+    match /auditClients/{clientId} {
+      allow get: if isValidId(clientId) && isSignedIn() && (
+        request.auth.uid in resource.data.memberRoles ||
+        resource.data.ownerUid == request.auth.uid ||
+        ('memberUids' in resource.data && request.auth.uid in resource.data.memberUids)
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.memberRoles ||
+        resource.data.ownerUid == request.auth.uid ||
+        ('memberUids' in resource.data && request.auth.uid in resource.data.memberUids)
+      );
+      allow create: if isValidId(clientId)
+        && isVerifiedUser()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberRoles[request.auth.uid] in ['partner', 'manager']
+        && validClientFields(request.resource.data)
+        && recentServerTime(request.resource.data.createdAt);
+      allow update: if isValidId(clientId)
+        && isVerifiedUser()
+        && (resource.data.ownerUid == request.auth.uid || resource.data.memberRoles[request.auth.uid] in ['partner', 'manager', 'senior'])
+        && validClientFields(request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          (request.resource.data.memberRoles == resource.data.memberRoles &&
+           ((!('memberUids' in request.resource.data) && !('memberUids' in resource.data)) ||
+            (('memberUids' in request.resource.data) && ('memberUids' in resource.data) && request.resource.data.memberUids == resource.data.memberUids))) ||
+          resource.data.ownerUid == request.auth.uid ||
+          resource.data.memberRoles[request.auth.uid] == 'partner'
+        );
+      allow delete: if isValidId(clientId) && isVerifiedUser() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.memberRoles[request.auth.uid] == 'partner'
+      );
+    }
+
+    match /auditEngagements/{engagementId} {
+      allow get: if isValidId(engagementId) && isSignedIn() && (
+        request.auth.uid in resource.data.memberRoles ||
+        resource.data.ownerUid == request.auth.uid ||
+        ('memberUids' in resource.data && request.auth.uid in resource.data.memberUids)
+      );
+      allow list: if isSignedIn() && (
+        request.auth.uid in resource.data.memberRoles ||
+        resource.data.ownerUid == request.auth.uid ||
+        ('memberUids' in resource.data && request.auth.uid in resource.data.memberUids)
+      );
+      allow create: if isValidId(engagementId)
+        && isVerifiedUser()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.memberRoles[request.auth.uid] in ['partner', 'manager']
+        && validEngagementFields(request.resource.data)
+        && recentServerTime(request.resource.data.createdAt);
+      allow update: if isValidId(engagementId)
+        && isVerifiedUser()
+        && (resource.data.ownerUid == request.auth.uid || resource.data.memberRoles[request.auth.uid] in ['partner', 'manager', 'senior', 'reviewer'])
+        && validEngagementFields(request.resource.data)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.clientId == resource.data.clientId
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          resource.data.status != 'Completed' ||
+          resource.data.ownerUid == request.auth.uid ||
+          resource.data.memberRoles[request.auth.uid] == 'partner'
+        )
+        && (
+          (request.resource.data.memberRoles == resource.data.memberRoles &&
+           ((!('memberUids' in request.resource.data) && !('memberUids' in resource.data)) ||
+            (('memberUids' in request.resource.data) && ('memberUids' in resource.data) && request.resource.data.memberUids == resource.data.memberUids))) ||
+          resource.data.ownerUid == request.auth.uid ||
+          resource.data.memberRoles[request.auth.uid] in ['partner', 'manager']
+        )
+        && (
+          request.resource.data.status != 'Completed' ||
+          (
+            resource.data.memberRoles[request.auth.uid] in ['partner', 'reviewer'] &&
+            (!('completionBlocked' in request.resource.data) || request.resource.data.completionBlocked == false)
+          )
+        );
+      allow delete: if isValidId(engagementId) && isVerifiedUser() && (
+        resource.data.ownerUid == request.auth.uid ||
+        resource.data.memberRoles[request.auth.uid] == 'partner'
+      );
+
+      // Lead schedules & final reports are forbidden inside generic modules to prevent nested sign-off bypass;
+      // authoritative sign-offs must write to workpapers/{wpId} and reports/{reportId}.
+      match /modules/{moduleId} {
+        allow read: if isValidId(engagementId) && isEngMember(engagementId);
+        allow create, update: if isValidId(engagementId) && isValidId(moduleId)
+          && !(moduleId in ['leadSchedules', 'reports'])
+          && canEditEngData(engagementId)
+          && validReviewSignoff(request.resource.data, engagementId)
+          && recentServerTime(request.resource.data.updatedAt);
+        allow delete: if isValidId(engagementId) && isValidId(moduleId) && isEngPartner(engagementId);
+      }
+
+      match /workpapers/{wpId} {
+        allow read: if isValidId(engagementId) && isEngMember(engagementId);
+        allow create: if isValidId(engagementId) && isValidId(wpId)
+          && canEditEngData(engagementId)
+          && validWorkpaperPayload(request.resource.data)
+          && validReviewSignoff(request.resource.data, engagementId)
+          && recentServerTime(request.resource.data.updatedAt);
+        allow update: if isValidId(engagementId) && isValidId(wpId)
+          && canEditEngData(engagementId)
+          && (!('reviewStatus' in resource.data) || resource.data.reviewStatus != 'Locked' || isEngPartner(engagementId))
+          && validWorkpaperPayload(request.resource.data)
+          && validReviewSignoff(request.resource.data, engagementId)
+          && recentServerTime(request.resource.data.updatedAt);
+        allow delete: if isValidId(engagementId) && isValidId(wpId) && canReviewEng(engagementId);
+      }
+
+      match /procedures/{procId} {
+        allow read: if isValidId(engagementId) && isEngMember(engagementId);
+        allow create, update: if isValidId(engagementId) && isValidId(procId)
+          && canEditEngData(engagementId)
+          && validReviewSignoff(request.resource.data, engagementId)
+          && recentServerTime(request.resource.data.updatedAt);
+        allow delete: if isValidId(engagementId) && isValidId(procId) && canReviewEng(engagementId);
+      }
+
+      match /findings/{findingId} {
+        allow read: if isValidId(engagementId) && isEngMember(engagementId);
+        allow create, update: if isValidId(engagementId) && isValidId(findingId)
+          && canEditEngData(engagementId)
+          && validFindingPayload(request.resource.data)
+          && recentServerTime(request.resource.data.updatedAt);
+        allow delete: if isValidId(engagementId) && isValidId(findingId) && canReviewEng(engagementId);
+      }
+
+      match /reports/{reportId} {
+        allow read: if isValidId(engagementId) && isEngMember(engagementId);
+        allow create, update: if isValidId(engagementId) && isValidId(reportId)
+          && canEditEngData(engagementId)
+          && validReviewSignoff(request.resource.data, engagementId)
+          && (
+            !('status' in request.resource.data) ||
+            request.resource.data.status != 'Final' ||
+            canReviewEng(engagementId)
+          )
+          && recentServerTime(request.resource.data.updatedAt);
+        allow delete: if isValidId(engagementId) && isValidId(reportId) && isEngPartner(engagementId);
+      }
+
+      match /datasets/{datasetId} {
+        allow read: if isValidId(engagementId) && isEngMember(engagementId);
+        allow create: if isValidId(engagementId) && isValidId(datasetId)
+          && canEditEngData(engagementId)
+          && request.resource.data.uploadedByUid == request.auth.uid
+          && recentServerTime(request.resource.data.createdAt);
+        // Raw uploaded datasets are preserved unmodified after initial import
+        allow update: if false;
+        allow delete: if isValidId(engagementId) && isValidId(datasetId) && isEngPartner(engagementId);
+      }
+
+      match /evidence/{evidenceId} {
+        allow read: if isValidId(engagementId) && isEngMember(engagementId);
+        allow create: if isValidId(engagementId) && isValidId(evidenceId)
+          && canEditEngData(engagementId)
+          && request.resource.data.engagementId == engagementId
+          && validEvidenceCreate(request.resource.data);
+        allow update: if isValidId(engagementId) && isValidId(evidenceId)
+          && canEditEngData(engagementId)
+          && request.resource.data.engagementId == resource.data.engagementId
+          && request.resource.data.uploadedByUid == resource.data.uploadedByUid
+          && request.resource.data.sha256 == resource.data.sha256
+          && request.resource.data.createdAt == resource.data.createdAt
+          && validEvidenceMeta(request.resource.data)
+          && recentServerTime(request.resource.data.updatedAt);
+        allow delete: if isValidId(engagementId) && isValidId(evidenceId)
+          && (isEngPartner(engagementId) || (canEditEngData(engagementId) && resource.data.uploadedByUid == request.auth.uid));
+      }
+
+      match /invitations/{inviteId} {
+        allow read: if isValidId(engagementId) && (isEngMember(engagementId) || isInvitedUser(resource.data));
+        allow create: if isValidId(engagementId) && isValidId(inviteId)
+          && isVerifiedUser()
+          && isEngMember(engagementId)
+          && engRole(engagementId) in ['partner', 'manager']
+          && request.resource.data.invitedByUid == request.auth.uid
+          && request.resource.data.role in ['partner', 'manager', 'senior', 'associate', 'reviewer', 'client_readonly']
+          && request.resource.data.status == 'Pending'
+          && optStr(request.resource.data, 'invitedEmail', 160)
+          && optStr(request.resource.data, 'collaboratorUid', 128)
+          && optStr(request.resource.data, 'expiresAt', 40)
+          && recentServerTime(request.resource.data.createdAt)
+          && recentServerTime(request.resource.data.updatedAt);
+        allow update: if isValidId(engagementId) && isValidId(inviteId) && isVerifiedUser() && (
+          (
+            isEngMember(engagementId)
+            && engRole(engagementId) in ['partner', 'manager']
+            && request.resource.data.status in ['Pending', 'Revoked', 'Accepted', 'Declined']
+            && request.resource.data.invitedByUid == resource.data.invitedByUid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && recentServerTime(request.resource.data.updatedAt)
+          ) || (
+            isInvitedUser(resource.data)
+            && resource.data.status == 'Pending'
+            && request.resource.data.status in ['Accepted', 'Declined']
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.invitedByUid == resource.data.invitedByUid
+            && request.resource.data.invitedEmail == resource.data.invitedEmail
+            && request.resource.data.createdAt == resource.data.createdAt
+            && recentServerTime(request.resource.data.updatedAt)
+          )
+        );
+        allow delete: if isValidId(engagementId) && isValidId(inviteId)
+          && isVerifiedUser() && isEngMember(engagementId) && engRole(engagementId) in ['partner', 'manager'];
+      }
+
+      // Append-Only Immutable Audit Trail
+      match /auditLogs/{logId} {
+        allow read: if isValidId(engagementId) && isEngMember(engagementId);
+        allow create: if isValidId(engagementId) && isValidId(logId)
+          && isVerifiedUser()
+          && isEngMember(engagementId)
+          && validAuditLogCreate(request.resource.data);
+        allow update, delete: if false;
+      }
+    }
+
+    // Collection-group invitation read support for invited collaborators
+    match /{path=**}/invitations/{inviteId} {
+      allow read: if isInvitedUser(resource.data);
+    }
+
+    // --- Public Site Configuration (Owner-Controlled: muhusman074@gmail.com) ---
+    function isSiteOwner() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'muhusman074@gmail.com';
+    }
+
+    function validSiteConfigFields(data) {
+      return data.keys().hasOnly([
+        'ownerName',
+        'ownerEmail',
+        'seoDefaultTitleSuffix',
+        'seoDefaultDescription',
+        'googleSiteVerification',
+        'announcementEnabled',
+        'announcementText',
+        'featuredToolSlug',
+        'auditSuiteNotice',
+        'auditSuiteMaintenance',
+        'updatedByEmail',
+        'updatedAt'
+      ])
+      && optStr(data, 'ownerName', 120)
+      && optStr(data, 'ownerEmail', 160)
+      && optStr(data, 'seoDefaultTitleSuffix', 80)
+      && optStr(data, 'seoDefaultDescription', 300)
+      && optStr(data, 'googleSiteVerification', 160)
+      && optBool(data, 'announcementEnabled')
+      && optStr(data, 'announcementText', 400)
+      && optStr(data, 'featuredToolSlug', 140)
+      && optStr(data, 'auditSuiteNotice', 400)
+      && optBool(data, 'auditSuiteMaintenance')
+      && optStr(data, 'updatedByEmail', 160)
+      && recentServerTime(data.updatedAt);
+    }
+
+    match /siteConfig/{docId} {
+      allow read: if docId == 'public';
+      allow create, update: if docId == 'public'
+        && isSiteOwner()
+        && validSiteConfigFields(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

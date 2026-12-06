@@ -1,0 +1,6 @@
+{
+  "name": "CalcuRank",
+  "description": "High-RPM micro-calculator suite, SEO niche & keyword strategy workbench, and exportable static web & Search Console launch toolkit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
